@@ -12,57 +12,56 @@
       background: #0f172a;
       color: #e2e8f0;
       min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    section {
-      position: relative;
-      padding: 4rem 2rem;
-      text-align: center;
+    .grid {
+      display: grid;
+      grid-template-columns: 120px 500px 120px;
+      grid-template-rows: 120px 500px 120px;
     }
 
-    section h2 {
-      font-size: 1.25rem;
-      font-weight: 500;
+    .center {
+      background: #3b82f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .center h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      opacity: 0.5;
       letter-spacing: 0.05em;
-      text-transform: uppercase;
-      opacity: 0.6;
-      margin-bottom: 0.5rem;
     }
 
-    section code {
-      font-size: 0.9rem;
-      opacity: 0.4;
-    }
-
-    .animation {
-      color: #3b82f6;
-    }
-
-    .animation + .animation {
-      color: #8b5cf6;
-    }
+    .edge { color: #3b82f6; }
   </style>
 </head>
 <body>
 
-  <section>
-    <h2>wave</h2>
-    <code>anchor: "bottom"</code>
-  </section>
-  <div class="animation"></div>
+  <div class="grid">
+    <div></div>
+    <div class="edge" id="top"></div>
+    <div></div>
 
-  <section>
-    <h2>bubbles</h2>
-    <code>anchor: "top"</code>
-  </section>
-  <div class="animation"></div>
+    <div class="edge" id="left"></div>
+    <div class="center"><h1>Cyma</h1></div>
+    <div class="edge" id="right"></div>
+
+    <div></div>
+    <div class="edge" id="bottom"></div>
+    <div></div>
+  </div>
 
   <script src="./dist/index.global.js"></script>
   <script>
-    var targets = document.querySelectorAll(".animation");
-
-    Cyma.wave(targets[0], { anchor: "bottom" });
-    Cyma.bubbles(targets[1]);
+    Cyma.wave(document.getElementById("top"), { anchor: "bottom" });
+    Cyma.wave(document.getElementById("bottom"), { anchor: "top" });
+    Cyma.bubbles(document.getElementById("left"), { anchor: "right" });
+    Cyma.bubbles(document.getElementById("right"), { anchor: "left" });
   </script>
 
 </body>

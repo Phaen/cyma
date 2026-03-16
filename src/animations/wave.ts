@@ -5,7 +5,7 @@ import { createAnimation, type AnimationOptions } from '../engine';
 
 /** A single sinusoidal component of the wave. */
 export interface WaveComponent {
-  /** Peak amplitude in viewBox units. */
+  /** Peak amplitude (relative weight — the wave is normalized to fill the viewBox height). */
   amplitude: number;
   /** Spatial frequency — number of full cycles across the viewport. */
   frequency: number;
@@ -40,22 +40,19 @@ export function wave(container: Element, options: WaveOptions = {}): AnimationIn
   const segmentCount = options.segments ?? 20;
   const waves = options.waves ?? DEFAULT_WAVES;
 
-  return createAnimation(container, options, ({ svg, fill, width, height, anchor }) => {
+  return createAnimation(container, options, ({ parent, fill, width, height }) => {
     const totalAmplitude = waves.reduce((sum, w) => sum + w.amplitude, 0);
+    const scale = height / (2 * totalAmplitude);
     const segmentWidth = width / segmentCount;
     const parameterStep = (Math.PI * 2) / segmentCount;
 
-    const toY = anchor === 'bottom' ? (y: number) => height - y : (y: number) => y;
-    const tangentSign = anchor === 'bottom' ? -1 : 1;
-    const edgeY = anchor === 'bottom' ? height : 0;
-
-    /** Superposition of all wave components at parameter n. */
+    /** Superposition of all wave components at parameter n, normalized to [0, height]. */
     function evaluate(n: number, phases: number[]): number {
       let y = totalAmplitude;
       for (let i = 0; i < waves.length; i++) {
         y += waves[i].amplitude * Math.sin(waves[i].frequency * n + phases[i]);
       }
-      return clamp(y, 0, height);
+      return clamp(y * scale, 0, height);
     }
 
     /** Spatial derivative of the wave, scaled by the parameter step. */
@@ -67,17 +64,17 @@ export function wave(container: Element, options: WaveOptions = {}): AnimationIn
           waves[i].frequency *
           Math.cos(waves[i].frequency * n + phases[i]);
       }
-      return dy * parameterStep;
+      return dy * parameterStep * scale;
     }
 
-    const path = createPath(svg, fill);
+    const path = createPath(parent, fill);
 
     return (t) => {
       const phases = waves.map((w) => (w.phase ?? 0) + w.speed * t);
 
       let prevY = evaluate(0, phases);
       let prevTangent = derivative(0, phases);
-      let pathData = `M0,${edgeY} L0,${fmt(toY(prevY))} `;
+      let pathData = `M0,0 L0,${fmt(prevY)} `;
 
       for (let i = 0; i < segmentCount; i++) {
         const nextParam = (i + 1) * parameterStep;
@@ -87,15 +84,15 @@ export function wave(container: Element, options: WaveOptions = {}): AnimationIn
 
         pathData +=
           hermiteBezier(
-            i * segmentWidth, toY(prevY), prevTangent * tangentSign,
-            nextX, toY(nextY), nextTangent * tangentSign,
+            i * segmentWidth, prevY, prevTangent,
+            nextX, nextY, nextTangent,
           ) + ' ';
 
         prevY = nextY;
         prevTangent = nextTangent;
       }
 
-      pathData += `L${width},${edgeY} Z`;
+      pathData += `L${width},0 Z`;
       path.setAttribute('d', pathData);
     };
   });

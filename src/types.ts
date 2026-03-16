@@ -5,7 +5,7 @@ export interface ViewBox {
 }
 
 /** Which edge the filled region is anchored to. */
-export type Anchor = 'top' | 'bottom';
+export type Anchor = 'top' | 'bottom' | 'left' | 'right';
 
 /** Handle returned by every animation factory. */
 export interface AnimationInstance {

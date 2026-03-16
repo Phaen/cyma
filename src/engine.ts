@@ -1,5 +1,5 @@
 import type { ViewBox, Anchor, AnimationInstance } from './types';
-import { createSvg } from './svg';
+import { createSvg, createTransformGroup } from './svg';
 import { createLoop } from './loop';
 
 export interface AnimationOptions {
@@ -11,11 +11,10 @@ export interface AnimationOptions {
 }
 
 export interface RendererContext {
-  svg: SVGSVGElement;
+  parent: SVGGElement;
   width: number;
   height: number;
   fill: string;
-  anchor: Anchor;
 }
 
 export type Renderer = (ctx: RendererContext) => (time: number) => void;
@@ -25,17 +24,59 @@ export function createAnimation(
   options: AnimationOptions,
   renderer: Renderer,
 ): AnimationInstance {
-  const viewBox = options.viewBox ?? { width: 1440, height: 320 };
   const speed = options.speed ?? 1;
   const fill = options.fill ?? 'currentColor';
   const anchor = options.anchor ?? 'top';
+  const isVertical = anchor === 'left' || anchor === 'right';
 
-  const svg = createSvg(container, viewBox, options.height);
-  const draw = renderer({ svg, width: viewBox.width, height: viewBox.height, fill, anchor });
+  function detectViewBox(): ViewBox {
+    if (options.viewBox) return options.viewBox;
+    const rect = container.getBoundingClientRect();
+    const edgeLength = isVertical ? rect.height : rect.width;
+    const thickness = isVertical ? rect.width : rect.height;
+    if (edgeLength > 0 && thickness > 0) {
+      const scale = 1440 / edgeLength;
+      return { width: 1440, height: Math.round(thickness * scale) };
+    }
+    return { width: 1440, height: 320 };
+  }
+
+  function applySvgViewBox(viewBox: ViewBox): void {
+    const svgVB = isVertical ? { width: viewBox.height, height: viewBox.width } : viewBox;
+    svg.setAttribute('viewBox', `0 0 ${svgVB.width} ${svgVB.height}`);
+  }
+
+  function rebuild(viewBox: ViewBox): (time: number) => void {
+    const svgVB = isVertical ? { width: viewBox.height, height: viewBox.width } : viewBox;
+    while (svg.firstChild) svg.firstChild.remove();
+    const parent = createTransformGroup(svg, anchor, svgVB.width, svgVB.height);
+    return renderer({ parent, width: viewBox.width, height: viewBox.height, fill });
+  }
+
+  let currentViewBox = detectViewBox();
+  const svg = createSvg(container, isVertical
+    ? { width: currentViewBox.height, height: currentViewBox.width }
+    : currentViewBox, options.height);
+  let draw = rebuild(currentViewBox);
+
+  let observer: ResizeObserver | undefined;
+  if (!options.viewBox) {
+    observer = new ResizeObserver(() => {
+      const newViewBox = detectViewBox();
+      if (newViewBox.width === currentViewBox.width && newViewBox.height === currentViewBox.height) return;
+      currentViewBox = newViewBox;
+      applySvgViewBox(newViewBox);
+      draw = rebuild(newViewBox);
+    });
+    observer.observe(container);
+  }
 
   const loop = createLoop(
     (time) => draw(time * speed),
-    () => svg.remove(),
+    () => {
+      observer?.disconnect();
+      svg.remove();
+    },
   );
 
   return { svg, ...loop };

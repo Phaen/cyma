@@ -6,7 +6,7 @@ Smooth, configurable SVG animations for decorative backgrounds and section divid
 
 ## Features
 
-- **Anchor to any edge** — fill from the top or bottom of the container
+- **Anchor to any edge** — fill from the top, bottom, left, or right of the container
 - **Fully configurable** — speed, colors, wave components, segment resolution, and more
 - **Plays well with CSS** — uses `currentColor` by default so it inherits your theme
 - **Framework-agnostic** — vanilla DOM; works with React, Vue, Svelte, or plain HTML
@@ -51,7 +51,7 @@ All animations accept these options:
 | --------- | ------------------- | ---------------- | -------------------------------------------------------------------------------- |
 | `speed`   | `number`            | `1`              | Global speed multiplier                                                          |
 | `fill`    | `string`            | `'currentColor'` | SVG fill color (`'currentColor'` inherits from the parent's CSS `color`)         |
-| `anchor`  | `'top' \| 'bottom'` | `'top'`          | Edge the filled region clings to                                                 |
+| `anchor`  | `'top' \| 'bottom' \| 'left' \| 'right'` | `'top'`          | Edge the filled region clings to                                                 |
 | `viewBox` | `{ width, height }` | `1440 × 320`     | SVG coordinate space                                                             |
 | `height`  | `string`            | —                | CSS height of the SVG element. If omitted, scales with the viewBox aspect ratio.* |
 

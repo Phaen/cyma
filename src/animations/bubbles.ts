@@ -8,7 +8,7 @@ export interface BubblesOptions extends AnimationOptions {
   segments?: number;
   /** Number of bubbles. Default: 8 */
   count?: number;
-  /** Bubble radius in viewBox units. A number sets the max (min defaults to 40% of max). Default: 35 */
+  /** Bubble radius as a fraction of the viewBox height (0–1). A number sets the max (min defaults to 40% of max). Default: 0.3 */
   size?: number | { min: number; max: number };
   /** Maximum fade duration in seconds. Default: 6 */
   fadeDuration?: number;
@@ -16,35 +16,6 @@ export interface BubblesOptions extends AnimationOptions {
   fadeDistribution?: Distribution;
   /** How travel distances are spread across bubbles. Default: 'linear' */
   distanceDistribution?: Distribution;
-}
-
-/**
- * Internal state for a single bubble across its grow / rise / pause cycle.
- *
- * Curve family during grow: y(u) = A (1 - u^2)^a,  u in [-1, 1]
- *
- * Parameters sweep via quadratic ease-in (p^2):
- *   a : a0 -> 0.5   (exponent: gaussian-like -> semicircle)
- *   w : w0 -> r     (half-width: wide -> radius)
- *   A : A0 -> r     (amplitude: submerged -> radius)
- *
- * At (a, w, A) = (0.5, r, r) the curve becomes an exact semicircle.
- * The circle then detaches with velocity v = dA/dt|p=1 and fades out.
- */
-interface Bump {
-  centerX: number;
-  radius: number;
-  initialWidth: number;
-  initialAmplitude: number;
-  initialExponent: number;
-  growDuration: number;
-  riseDuration: number;
-  pauseDuration: number;
-  totalDuration: number;
-  detachVelocity: number;
-  fadeRate: number;
-  phaseOffset: number;
-  circle: SVGCircleElement;
 }
 
 /**
@@ -59,23 +30,21 @@ export function bubbles(
 ): AnimationInstance {
   const segmentsPerBump = options.segments ?? 12;
   const bubbleCount = options.count ?? 8;
-  const sizeOpt = options.size ?? 35;
-  const minRadius = typeof sizeOpt === 'number' ? sizeOpt * 0.4 : sizeOpt.min;
-  const maxRadius = typeof sizeOpt === 'number' ? sizeOpt : sizeOpt.max;
+  const sizeOpt = options.size ?? 0.3;
   const fadeDuration = options.fadeDuration ?? 6;
   const fadeDistribution = options.fadeDistribution ?? 'flat';
   const distanceDistribution = options.distanceDistribution ?? 'linear';
 
   return createAnimation(
     container,
-    { ...options, viewBox: options.viewBox ?? { width: 1440, height: 160 } },
-    ({ svg, fill, width, height, anchor }) => {
+    options,
+    ({ parent, fill, width, height }) => {
       const parameterStep = 2 / segmentsPerBump;
-      const edgeY = anchor === 'bottom' ? height : 0;
-      const dir = anchor === 'bottom' ? -1 : 1;
+      const maxRadius = (typeof sizeOpt === 'number' ? sizeOpt : sizeOpt.max) * height;
+      const minRadius = (typeof sizeOpt === 'number' ? sizeOpt * 0.4 : sizeOpt.min) * height;
 
-      const path = createPath(svg, fill);
-      const circleGroup = createGroup(svg, fill);
+      const path = createPath(parent, fill);
+      const circleGroup = createGroup(parent, fill);
       const bumps = generateBumps(bubbleCount, width, height, circleGroup, minRadius, maxRadius, fadeDuration, fadeDistribution, distanceDistribution);
 
       return (t) => {
@@ -85,9 +54,9 @@ export function bubbles(
           const phase = ((t + bump.phaseOffset) % bump.totalDuration + bump.totalDuration) % bump.totalDuration;
 
           if (phase < bump.growDuration) {
-            pathData += drawGrowPhase(bump, phase, edgeY, dir, segmentsPerBump, parameterStep);
+            pathData += drawGrowPhase(bump, phase, segmentsPerBump, parameterStep);
           } else if (phase < bump.growDuration + bump.riseDuration) {
-            drawRisePhase(bump, phase, edgeY, dir);
+            drawRisePhase(bump, phase);
           } else {
             bump.circle.setAttribute('opacity', '0');
           }
@@ -147,7 +116,7 @@ function generateBumps(
     bumps.push({
       centerX: ((i + 0.5) / count) * width,
       radius: b.radius,
-      initialWidth: b.radius * 3 + b.seed * 4,
+      initialWidth: b.radius * 8 + b.seed * 6,
       initialAmplitude: b.initialAmplitude,
       initialExponent: 3 + (b.seed % 4) * 0.5,
       growDuration,
@@ -164,19 +133,36 @@ function generateBumps(
   return bumps;
 }
 
+/**
+ * Internal state for a single bubble across its grow / rise / pause cycle.
+ */
+interface Bump {
+  centerX: number;
+  radius: number;
+  initialWidth: number;
+  initialAmplitude: number;
+  initialExponent: number;
+  growDuration: number;
+  riseDuration: number;
+  pauseDuration: number;
+  totalDuration: number;
+  detachVelocity: number;
+  fadeRate: number;
+  phaseOffset: number;
+  circle: SVGCircleElement;
+}
+
 /** Render a bump's grow phase and return the SVG path fragment. */
 function drawGrowPhase(
   bump: Bump,
   phase: number,
-  edgeY: number,
-  dir: number,
   segmentsPerBump: number,
   parameterStep: number,
 ): string {
   const progress = phase / bump.growDuration;
   const eased = easeInQuad(progress);
   const exponent = bump.initialExponent + (0.5 - bump.initialExponent) * eased;
-  const halfWidth = bump.initialWidth + (bump.radius - bump.initialWidth) * eased;
+  const halfWidth = bump.initialWidth + (bump.radius - bump.initialWidth) * progress;
   const amplitude = bump.initialAmplitude + (bump.radius - bump.initialAmplitude) * eased;
 
   bump.circle.setAttribute('opacity', '0');
@@ -199,15 +185,15 @@ function drawGrowPhase(
   };
 
   let prevU = -1;
-  let prevY = edgeY;
-  let prevTangent = curveTangent(-1) * (-dir);
-  let pathFragment = `M${fmt(bump.centerX - halfWidth)},${edgeY} `;
+  let prevY = 0;
+  let prevTangent = curveTangent(-1) * -1;
+  let pathFragment = `M${fmt(bump.centerX - halfWidth)},0 `;
 
   for (let j = 1; j <= segmentsPerBump; j++) {
     const nextU = -1 + j * parameterStep;
     const nextX = bump.centerX + nextU * halfWidth;
-    const nextY = edgeY + dir * curveY(nextU);
-    const nextTangent = curveTangent(nextU) * (-dir);
+    const nextY = curveY(nextU);
+    const nextTangent = curveTangent(nextU) * -1;
 
     pathFragment += hermiteBezier(
       bump.centerX + prevU * halfWidth, prevY, prevTangent,
@@ -223,9 +209,9 @@ function drawGrowPhase(
 }
 
 /** Update a bump's circle during its rise (float away from edge + fade out). */
-function drawRisePhase(bump: Bump, phase: number, edgeY: number, dir: number): void {
+function drawRisePhase(bump: Bump, phase: number): void {
   const elapsed = phase - bump.growDuration;
   bump.circle.setAttribute('cx', fmt(bump.centerX));
-  bump.circle.setAttribute('cy', fmt(edgeY + dir * bump.detachVelocity * elapsed));
+  bump.circle.setAttribute('cy', fmt(bump.detachVelocity * elapsed));
   bump.circle.setAttribute('opacity', Math.max(0, 1 - bump.fadeRate * elapsed).toFixed(3));
 }

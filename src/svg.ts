@@ -1,4 +1,4 @@
-import type { ViewBox } from './types';
+import type { ViewBox, Anchor } from './types';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -37,6 +37,27 @@ export function createCircle(parent: SVGElement, r: number): SVGCircleElement {
 export function createGroup(parent: SVGElement, fill: string): SVGGElement {
   const g = document.createElementNS(NS, 'g');
   g.style.fill = fill;
+  parent.appendChild(g);
+  return g;
+}
+
+/** Create a <g> element with the appropriate SVG transform for `anchor` and append it to `parent`. */
+export function createTransformGroup(parent: SVGElement, anchor: Anchor, width: number, height: number): SVGGElement {
+  const g = document.createElementNS(NS, 'g');
+
+  switch (anchor) {
+    case 'bottom':
+      g.setAttribute('transform', `translate(0,${height}) scale(1,-1)`);
+      break;
+    case 'left':
+      g.setAttribute('transform', `translate(0,${height}) rotate(-90)`);
+      break;
+    case 'right':
+      g.setAttribute('transform', `translate(${width},0) rotate(90)`);
+      break;
+    // 'top' needs no transform
+  }
+
   parent.appendChild(g);
   return g;
 }
