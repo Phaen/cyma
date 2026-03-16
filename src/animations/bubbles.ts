@@ -1,5 +1,5 @@
 import type { AnimationInstance } from '../types';
-import { fmt, easeInQuad, hermiteBezier } from '../math';
+import { fmt, easeInQuad, hermiteBezier, distribute, type Distribution } from '../math';
 import { createPath, createCircle, createGroup } from '../svg';
 import { createAnimation, type AnimationOptions } from '../engine';
 
@@ -8,6 +8,14 @@ export interface BubblesOptions extends AnimationOptions {
   segments?: number;
   /** Number of bubbles. Default: 8 */
   count?: number;
+  /** Bubble radius in viewBox units. A number sets the max (min defaults to 40% of max). Default: 35 */
+  size?: number | { min: number; max: number };
+  /** Maximum fade duration in seconds. Default: 6 */
+  fadeDuration?: number;
+  /** How fade durations are spread across bubbles. Default: 'flat' */
+  fadeDistribution?: Distribution;
+  /** How travel distances are spread across bubbles. Default: 'linear' */
+  distanceDistribution?: Distribution;
 }
 
 /**
@@ -34,12 +42,10 @@ interface Bump {
   pauseDuration: number;
   totalDuration: number;
   detachVelocity: number;
+  fadeRate: number;
   phaseOffset: number;
   circle: SVGCircleElement;
 }
-
-/** Rate at which rising circles fade out (opacity units per second). */
-const FADE_RATE = 0.35;
 
 /**
  * Attach a bubbles animation to `container`.
@@ -53,6 +59,12 @@ export function bubbles(
 ): AnimationInstance {
   const segmentsPerBump = options.segments ?? 12;
   const bubbleCount = options.count ?? 8;
+  const sizeOpt = options.size ?? 35;
+  const minRadius = typeof sizeOpt === 'number' ? sizeOpt * 0.4 : sizeOpt.min;
+  const maxRadius = typeof sizeOpt === 'number' ? sizeOpt : sizeOpt.max;
+  const fadeDuration = options.fadeDuration ?? 6;
+  const fadeDistribution = options.fadeDistribution ?? 'flat';
+  const distanceDistribution = options.distanceDistribution ?? 'linear';
 
   return createAnimation(
     container,
@@ -64,7 +76,7 @@ export function bubbles(
 
       const path = createPath(svg, fill);
       const circleGroup = createGroup(svg, fill);
-      const bumps = generateBumps(bubbleCount, width, height, circleGroup);
+      const bumps = generateBumps(bubbleCount, width, height, circleGroup, minRadius, maxRadius, fadeDuration, fadeDistribution, distanceDistribution);
 
       return (t) => {
         let pathData = '';
@@ -93,33 +105,59 @@ function generateBumps(
   width: number,
   height: number,
   circleGroup: SVGGElement,
+  minRadius: number,
+  maxRadius: number,
+  fadeDuration: number,
+  fadeDistribution: Distribution,
+  distanceDistribution: Distribution,
 ): Bump[] {
   const bumps: Bump[] = [];
 
+  // First pass: compute raw distribution fractions and find maxima for normalization.
+  const raw: { seed: number; radius: number; initialAmplitude: number; distFrac: number; fadeFrac: number; pauseDuration: number }[] = [];
+  let maxDistFrac = 0;
+  let maxFadeFrac = 0;
+
   for (let i = 0; i < count; i++) {
     const seed = (i * 7 + 3) % count;
-    const radius = 14 + seed * 3;
-    const initialWidth = radius * 3 + seed * 4;
-    const initialAmplitude = -radius * 0.4;
-    const initialExponent = 3 + (seed % 4) * 0.5;
-    const growDuration = 3.5 + seed * 0.4;
-    const detachVelocity = (2 * (radius - initialAmplitude)) / growDuration;
-    const riseDuration = Math.min(1 / FADE_RATE, 3);
-    const pauseDuration = 1.2 + ((seed * 13) % 7) * 0.5;
+    const radius = minRadius + (maxRadius - minRadius) * distribute(seed, 'linear', 2);
+    const distFrac = distribute(seed, distanceDistribution, 0);
+    const fadeFrac = distribute(seed, fadeDistribution, 1);
+    if (distFrac > maxDistFrac) maxDistFrac = distFrac;
+    if (fadeFrac > maxFadeFrac) maxFadeFrac = fadeFrac;
 
+    raw.push({
+      seed,
+      radius,
+      initialAmplitude: -radius * 0.4,
+      distFrac,
+      fadeFrac,
+      pauseDuration: 1.2 + ((seed * 13) % 7) * 0.5,
+    });
+  }
+
+  // Second pass: normalize and derive velocity + growDuration from distance and fade.
+  for (let i = 0; i < count; i++) {
+    const b = raw[i];
+    const reach = (b.distFrac / maxDistFrac) * height;
+    const riseDuration = (b.fadeFrac / maxFadeFrac) * fadeDuration;
+    const fadeRate = 1 / riseDuration;
+    const velocity = (reach - b.radius) / riseDuration;
+    const growDuration = (2 * (b.radius - b.initialAmplitude)) / velocity;
     bumps.push({
       centerX: ((i + 0.5) / count) * width,
-      radius,
-      initialWidth,
-      initialAmplitude,
-      initialExponent,
+      radius: b.radius,
+      initialWidth: b.radius * 3 + b.seed * 4,
+      initialAmplitude: b.initialAmplitude,
+      initialExponent: 3 + (b.seed % 4) * 0.5,
       growDuration,
       riseDuration,
-      pauseDuration,
-      totalDuration: growDuration + riseDuration + pauseDuration,
-      detachVelocity,
-      phaseOffset: i * 1.7 + seed * 0.9,
-      circle: createCircle(circleGroup, radius),
+      pauseDuration: b.pauseDuration,
+      totalDuration: growDuration + riseDuration + b.pauseDuration,
+      detachVelocity: velocity,
+      fadeRate,
+      phaseOffset: i * 1.7 + b.seed * 0.9,
+      circle: createCircle(circleGroup, b.radius),
     });
   }
 
@@ -189,5 +227,5 @@ function drawRisePhase(bump: Bump, phase: number, edgeY: number, dir: number): v
   const elapsed = phase - bump.growDuration;
   bump.circle.setAttribute('cx', fmt(bump.centerX));
   bump.circle.setAttribute('cy', fmt(edgeY + dir * bump.detachVelocity * elapsed));
-  bump.circle.setAttribute('opacity', Math.max(0, 1 - FADE_RATE * elapsed).toFixed(3));
+  bump.circle.setAttribute('opacity', Math.max(0, 1 - bump.fadeRate * elapsed).toFixed(3));
 }

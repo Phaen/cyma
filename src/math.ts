@@ -14,6 +14,33 @@ export function wallClock(): number {
   return Date.now() / 1000;
 }
 
+/** Distribution shape for per-element variation. */
+export type Distribution = 'flat' | 'linear' | 'normal';
+
+/** Deterministic pseudo-random hash in (0, 1). */
+function hash(seed: number, salt: number): number {
+  let h = (seed * 2654435761 + salt * 340573321) | 0;
+  h = Math.imul(h ^ (h >>> 16), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Map a seed to a value in (0, 1) shaped by the distribution.
+ * Use different `salt` values to decorrelate multiple distributions
+ * derived from the same seed.
+ *
+ * - flat:   always 1 (all elements identical)
+ * - linear: uniform spread (equal chance of any value)
+ * - normal: Bates distribution (n=3) — averages three uniform samples
+ *           for a bell-curve approximation via the central limit theorem
+ */
+export function distribute(seed: number, distribution: Distribution, salt = 0): number {
+  if (distribution === 'flat') return 1;
+  if (distribution === 'linear') return hash(seed, salt);
+  return (hash(seed, salt) + hash(seed, salt + 100) + hash(seed, salt + 200)) / 3;
+}
+
 /** Quadratic ease-in: t in [0,1] -> t^2. */
 export function easeInQuad(t: number): number {
   return t * t;

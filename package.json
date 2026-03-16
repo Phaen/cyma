@@ -1,7 +1,7 @@
 {
   "name": "cyma",
   "version": "0.1.0",
-  "description": "Lightweight SVG animation library for page transitions",
+  "description": "Lightweight SVG animation library for decorative backgrounds and section dividers",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -25,10 +25,9 @@
   "keywords": [
     "svg",
     "animation",
-    "transition",
     "wave",
     "bubbles",
-    "page-transition"
+    "decorative"
   ],
   "license": "MIT",
   "devDependencies": {
