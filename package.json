@@ -29,7 +29,16 @@
     "bubbles",
     "decorative"
   ],
+  "author": "Pablo Kebees",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Phaen/cyma.git"
+  },
+  "homepage": "https://github.com/Phaen/cyma#readme",
+  "bugs": {
+    "url": "https://github.com/Phaen/cyma/issues"
+  },
   "devDependencies": {
     "tsup": "^8.0.0",
     "typescript": "^5.4.0"
