@@ -1,5 +1,5 @@
 import type { AnimationInstance } from '../types';
-import { clamp, fmt, hermiteBezier } from '../math';
+import { assert, assertPositive, clamp, fmt, hermiteBezier, tukeyWindow, tukeyWindowDx } from '../math';
 import { createPath } from '../svg';
 import { createAnimation, type AnimationOptions } from '../engine';
 
@@ -20,6 +20,8 @@ export interface WaveOptions extends AnimationOptions {
   segments?: number;
   /** Sinusoidal components to superimpose. Default: a 4-wave preset. */
   waves?: WaveComponent[];
+  /** Fraction of the width to taper at each edge (0–0.5). Default: 0 (hard borders). */
+  taper?: number;
 }
 
 const DEFAULT_WAVES: WaveComponent[] = [
@@ -39,20 +41,28 @@ const DEFAULT_WAVES: WaveComponent[] = [
 export function wave(container: Element, options: WaveOptions = {}): AnimationInstance {
   const segmentCount = options.segments ?? 20;
   const waves = options.waves ?? DEFAULT_WAVES;
+  const taper = clamp(options.taper ?? 0, 0, 0.5);
+
+  assertPositive({ segments: segmentCount });
+  assert(waves.length > 0, 'waves must not be empty');
+  for (const w of waves) {
+    assertPositive({ 'wave amplitude': w.amplitude });
+  }
 
   return createAnimation(container, options, ({ parent, fill, width, height }) => {
     const totalAmplitude = waves.reduce((sum, w) => sum + w.amplitude, 0);
     const scale = height / (2 * totalAmplitude);
     const segmentWidth = width / segmentCount;
     const parameterStep = (Math.PI * 2) / segmentCount;
+    const taperWidth = taper * width;
 
-    /** Superposition of all wave components at parameter n, normalized to [0, height]. */
+    /** Superposition of all wave components at parameter n (unclamped). */
     function evaluate(n: number, phases: number[]): number {
       let y = totalAmplitude;
       for (let i = 0; i < waves.length; i++) {
         y += waves[i].amplitude * Math.sin(waves[i].frequency * n + phases[i]);
       }
-      return clamp(y * scale, 0, height);
+      return y * scale;
     }
 
     /** Spatial derivative of the wave, scaled by the parameter step. */
@@ -72,15 +82,19 @@ export function wave(container: Element, options: WaveOptions = {}): AnimationIn
     return (t) => {
       const phases = waves.map((w) => (w.phase ?? 0) + w.speed * t);
 
-      let prevY = evaluate(0, phases);
-      let prevTangent = derivative(0, phases);
+      let rawY = evaluate(0, phases);
+      let e = tukeyWindow(0, width, taperWidth);
+      let prevY = clamp(e * rawY, 0, height);
+      let prevTangent = tukeyWindowDx(0, width, taperWidth) * rawY * segmentWidth + e * derivative(0, phases);
       let pathData = `M0,0 L0,${fmt(prevY)} `;
 
       for (let i = 0; i < segmentCount; i++) {
         const nextParam = (i + 1) * parameterStep;
         const nextX = (i + 1) * segmentWidth;
-        const nextY = evaluate(nextParam, phases);
-        const nextTangent = derivative(nextParam, phases);
+        rawY = evaluate(nextParam, phases);
+        e = tukeyWindow(nextX, width, taperWidth);
+        const nextY = clamp(e * rawY, 0, height);
+        const nextTangent = tukeyWindowDx(nextX, width, taperWidth) * rawY * segmentWidth + e * derivative(nextParam, phases);
 
         pathData +=
           hermiteBezier(

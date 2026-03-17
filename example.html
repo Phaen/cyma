@@ -58,10 +58,10 @@
 
   <script src="./dist/index.global.js"></script>
   <script>
-    Cyma.wave(document.getElementById("top"), { anchor: "bottom" });
-    Cyma.wave(document.getElementById("bottom"), { anchor: "top" });
-    Cyma.bubbles(document.getElementById("left"), { anchor: "right" });
-    Cyma.bubbles(document.getElementById("right"), { anchor: "left" });
+    Cyma.wave(document.getElementById("top"), { anchor: "bottom", taper: 0.15 });
+    Cyma.wave(document.getElementById("bottom"), { anchor: "top", taper: 0.15 });
+    Cyma.bubbles(document.getElementById("left"), { anchor: "right", taper: 0.05 });
+    Cyma.bubbles(document.getElementById("right"), { anchor: "left", taper: 0.05 });
   </script>
 
 </body>

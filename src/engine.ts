@@ -1,4 +1,5 @@
 import type { ViewBox, Anchor, AnimationInstance } from './types';
+import { assertPositive } from './math';
 import { createSvg, createTransformGroup } from './svg';
 import { createLoop } from './loop';
 
@@ -27,6 +28,11 @@ export function createAnimation(
   const speed = options.speed ?? 1;
   const fill = options.fill ?? 'currentColor';
   const anchor = options.anchor ?? 'top';
+
+  assertPositive({ speed });
+  if (options.viewBox) {
+    assertPositive({ 'viewBox.width': options.viewBox.width, 'viewBox.height': options.viewBox.height });
+  }
   const isVertical = anchor === 'left' || anchor === 'right';
 
   function detectViewBox(): ViewBox {

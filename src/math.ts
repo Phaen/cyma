@@ -1,3 +1,15 @@
+/** Throw a RangeError when `condition` is false. */
+export function assert(condition: boolean, message: string): asserts condition {
+  if (!condition) throw new RangeError(`Cyma: ${message}`);
+}
+
+/** Assert every value is > 0. Keys are used in error messages. */
+export function assertPositive(values: Record<string, number>): void {
+  for (const [name, value] of Object.entries(values)) {
+    assert(value > 0, `${name} must be > 0`);
+  }
+}
+
 /** Clamp a value to [min, max]. */
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -44,6 +56,24 @@ export function distribute(seed: number, distribution: Distribution, salt = 0): 
 /** Quadratic ease-in: t in [0,1] -> t^2. */
 export function easeInQuad(t: number): number {
   return t * t;
+}
+
+/** Tukey window: 1 in the middle, cosine taper to 0 at edges. */
+export function tukeyWindow(x: number, width: number, fadeWidth: number): number {
+  if (fadeWidth <= 0) return 1;
+  if (x <= 0 || x >= width) return 0;
+  if (x < fadeWidth) return 0.5 * (1 - Math.cos(Math.PI * x / fadeWidth));
+  if (x > width - fadeWidth) return 0.5 * (1 - Math.cos(Math.PI * (width - x) / fadeWidth));
+  return 1;
+}
+
+/** Derivative of the Tukey window with respect to x. */
+export function tukeyWindowDx(x: number, width: number, fadeWidth: number): number {
+  if (fadeWidth <= 0) return 0;
+  if (x <= 0 || x >= width) return 0;
+  if (x < fadeWidth) return (Math.PI / (2 * fadeWidth)) * Math.sin(Math.PI * x / fadeWidth);
+  if (x > width - fadeWidth) return -(Math.PI / (2 * fadeWidth)) * Math.sin(Math.PI * (width - x) / fadeWidth);
+  return 0;
 }
 
 /**

@@ -75,6 +75,7 @@ wave(document.getElementById("hero")!, {
 | ---------- | ----------------- | --------- | --------------------------------------------- |
 | `segments` | `number`          | `20`      | Curve resolution (higher = smoother, heavier) |
 | `waves`    | `WaveComponent[]` | see below | Sinusoidal components to superimpose          |
+| `taper`    | `number`          | `0`       | Fraction of the width (0–0.5) to smoothly curve down to zero at each edge. `0` = hard borders. |
 
 The default `waves` preset produces a gentle, layered ocean-like motion from four components with varying amplitudes, frequencies, and directions.
 
@@ -111,6 +112,7 @@ bubbles(document.getElementById("footer")!, {
 | `fadeDuration`         | `number`       | `6`        | Maximum fade duration in seconds                       |
 | `fadeDistribution`     | `Distribution` | `'flat'`   | How fade durations are spread across bubbles            |
 | `distanceDistribution` | `Distribution` | `'linear'` | How travel distances are spread across bubbles          |
+| `taper`                | `number`       | `0`        | Fraction of the width (0–0.5) to taper at each edge. Bump tails curve to zero in the taper zone; bubbles are offset so their semicircles stay outside it. |
 
 `Distribution` is `'flat' | 'linear' | 'normal'`:
 
