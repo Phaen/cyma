@@ -1,5 +1,5 @@
 {
-  "name": "cyma",
+  "name": "@phaen/cyma",
   "version": "0.1.0",
   "description": "Lightweight SVG animation library for decorative backgrounds and section dividers",
   "type": "module",
