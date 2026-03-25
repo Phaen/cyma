@@ -1,6 +1,6 @@
 {
   "name": "@phaen/cyma",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lightweight SVG animation library for decorative backgrounds and section dividers",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -13,6 +13,8 @@
       "require": "./dist/index.cjs"
     }
   },
+  "unpkg": "./dist/index.global.js",
+  "jsdelivr": "./dist/index.global.js",
   "sideEffects": false,
   "files": [
     "dist"
